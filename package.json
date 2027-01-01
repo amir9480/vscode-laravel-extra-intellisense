@@ -107,7 +107,7 @@
 		"vscode:prepublish": "webpack --mode production",
 		"compile": "webpack --mode development",
 		"watch": "webpack --mode development --watch",
-		"test": "tsc -p ./",
+		"test": "tsc -p ./ && node test/translation-command-builder.test.js",
 		"lint": "eslint . --ext .ts,.tsx"
 	},
 	"dependencies": {
