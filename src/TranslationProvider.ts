@@ -3,6 +3,7 @@
 import * as vscode from 'vscode';
 import * as fs from "fs";
 import Helpers from './helpers';
+import { buildTranslationCommandChunks, mergeTranslationGroupResults } from './translation-command-builder';
 
 
 export default class TranslationProvider implements vscode.CompletionItemProvider {
@@ -130,21 +131,24 @@ export default class TranslationProvider implements vscode.CompletionItemProvide
                         }
                     }
                     translationGroups = translationGroups.filter(function(item:any, index:any, array:any){ return array.indexOf(item) === index; });
-                    Helpers.runLaravel("echo json_encode([" + translationGroups.map((transGroup: string) => "'" + transGroup + "' => __('" + transGroup + "')").join(",") + "]);", "Translations inside namespaces")
-                        .then(function (translationGroupsResult) {
-                            translationGroups = JSON.parse(translationGroupsResult);
-                            for(var i in translationGroups) {
-                                translations = translations.concat(self.getTranslations(translationGroups[i], i));
-                            }
+                    const commands = buildTranslationCommandChunks(translationGroups);
+                    const chunkResults: Array<string> = [];
+                    for (const command of commands) {
+                        chunkResults.push(await Helpers.runLaravel(command, "Translations inside namespaces"));
+                    }
+                    var translationGroupsResult = mergeTranslationGroupResults(chunkResults);
+                    translationGroups = translationGroupsResult;
+                    for(var i in translationGroups) {
+                        translations = translations.concat(self.getTranslations(translationGroups[i], i));
+                    }
+                    self.translations = translations;
+                    Helpers.runLaravel("echo json_encode(__('*'));", "Default path Translations")
+                        .then(function (jsontransResult) {
+                            translations = translations.concat(self.getTranslations(JSON.parse(jsontransResult), '').map(function (transInfo) {
+                                transInfo.name = transInfo.name.replace(/^\./, '');
+                                return transInfo;
+                            }));
                             self.translations = translations;
-                            Helpers.runLaravel("echo json_encode(__('*'));", "Default path Translations")
-                                .then(function (jsontransResult) {
-                                    translations = translations.concat(self.getTranslations(JSON.parse(jsontransResult), '').map(function (transInfo) {
-                                        transInfo.name = transInfo.name.replace(/^\./, '');
-                                        return transInfo;
-                                    }));
-                                    self.translations = translations;
-                                });
                         });
                 });
         } catch (exception) {
